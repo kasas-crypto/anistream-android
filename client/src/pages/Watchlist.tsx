@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from 'react';
 import { Link } from 'wouter';
-import { Heart, Trash2, Play, BookmarkX, Bookmark, ChevronLeft, ChevronDown } from 'lucide-react';
+import { Heart, Trash2, Play, BookmarkX, Bookmark, ChevronLeft, ChevronDown, Search, X } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { useWatchlist } from '@/hooks/useWatchlist';
 import { getDisplayTitle, getImageUrl } from '@/lib/anime-api';
@@ -17,6 +17,7 @@ export default function WatchlistPage() {
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [sortBy, setSortBy] = useState<SortBy>('added');
   const [filterGenre, setFilterGenre] = useState<FilterGenre>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const { watchlist, continueWatching, favorites, removeFromWatchlist, toggleFavorite } = useWatchlist();
@@ -56,6 +57,16 @@ export default function WatchlistPage() {
   const filteredAndSorted = useMemo(() => {
     let result = getTabContent();
 
+    // Apply search filter
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      result = result.filter(item => {
+        const anime = 'anime' in item ? item.anime : item;
+        const title = getDisplayTitle(anime).toLowerCase();
+        return title.includes(query);
+      });
+    }
+
     // Apply genre filter
     if (filterGenre) {
       result = result.filter(item => {
@@ -86,11 +97,11 @@ export default function WatchlistPage() {
     });
 
     return result;
-  }, [activeTab, watchlist, favorites, continueWatching, sortBy, filterGenre]);
+  }, [activeTab, watchlist, favorites, continueWatching, sortBy, filterGenre, searchQuery]);
 
   const tabContent = filteredAndSorted;
   const isEmpty = tabContent.length === 0;
-  const hasFilters = filterGenre !== null || sortBy !== 'added';
+  const hasFilters = filterGenre !== null || sortBy !== 'added' || searchQuery.trim() !== '';
 
   return (
     <div className="min-h-screen" style={{ background: '#0a0a0f' }}>
@@ -111,6 +122,35 @@ export default function WatchlistPage() {
           <p className="mt-2 text-sm" style={{ color: '#8888aa', fontFamily: 'Nunito, sans-serif' }}>
             {watchlist.length} anime saved · {continueWatching.length} currently watching
           </p>
+        </div>
+
+        {/* Search Bar */}
+        <div className="mb-6">
+          <div className="relative">
+            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#8888aa' }} />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search anime by title..."
+              className="w-full pl-10 pr-10 py-2.5 rounded-lg text-sm outline-none"
+              style={{
+                background: 'rgba(26,26,38,0.95)',
+                border: '1px solid rgba(230,57,70,0.3)',
+                color: '#f0f0f8',
+                fontFamily: 'Nunito, sans-serif',
+              }}
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 hover:opacity-70 transition-opacity"
+                style={{ color: '#8888aa' }}
+              >
+                <X size={18} />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Tabs + Controls */}
@@ -280,7 +320,7 @@ export default function WatchlistPage() {
             </p>
             {hasFilters ? (
               <button
-                onClick={() => { setFilterGenre(null); setSortBy('added'); }}
+                onClick={() => { setFilterGenre(null); setSortBy('added'); setSearchQuery(''); }}
                 className="mt-6 px-4 py-2 rounded-lg text-sm font-bold transition-all"
                 style={{
                   background: 'rgba(230,57,70,0.15)',
@@ -289,7 +329,7 @@ export default function WatchlistPage() {
                   fontFamily: 'Nunito, sans-serif',
                 }}
               >
-                Clear Filters
+                Clear All Filters
               </button>
             ) : (
               <Link href="/browse">
