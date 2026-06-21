@@ -3,9 +3,11 @@
 
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'wouter';
-import { Play, Star, Calendar, Tv, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Play, Star, Calendar, Tv, Clock, ChevronLeft, ChevronRight, Heart, Bookmark } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import AnimeCard from '@/components/AnimeCard';
+import WatchlistModal from '@/components/WatchlistModal';
+import { useWatchlist } from '@/hooks/useWatchlist';
 import {
   getAnimeById, getAnimeEpisodes, getAnimeRecommendations,
   getDisplayTitle, getImageUrl,
@@ -23,6 +25,8 @@ export default function AnimeDetail() {
   const [episodePage, setEpisodePage] = useState(1);
   const [hasMoreEps, setHasMoreEps] = useState(false);
   const [activeTab, setActiveTab] = useState<'episodes' | 'info'>('episodes');
+  const [showWatchlistModal, setShowWatchlistModal] = useState(false);
+  const { addToWatchlist, removeFromWatchlist, toggleFavorite, isInWatchlist, isFavorite } = useWatchlist();
 
   useEffect(() => {
     if (!animeId) return;
@@ -201,16 +205,36 @@ export default function AnimeDetail() {
                 </p>
               )}
 
-              {/* Watch button */}
-              {episodes.length > 0 && (
-                <Link href={`/watch/${anime.mal_id}/1`}>
-                  <button className="btn-fire flex items-center gap-2 px-8 py-3 rounded-xl text-base font-bold"
-                    style={{ fontFamily: 'Nunito, sans-serif' }}>
-                    <Play size={18} fill="white" />
-                    Watch Episode 1
-                  </button>
-                </Link>
-              )}
+              {/* Buttons */}
+              <div className="flex items-center gap-3">
+                {episodes.length > 0 && (
+                  <Link href={`/watch/${anime.mal_id}/1`}>
+                    <button className="btn-fire flex items-center gap-2 px-8 py-3 rounded-xl text-base font-bold"
+                      style={{ fontFamily: 'Nunito, sans-serif' }}>
+                      <Play size={18} fill="white" />
+                      Watch Episode 1
+                    </button>
+                  </Link>
+                )}
+                <button
+                  onClick={() => setShowWatchlistModal(true)}
+                  className="flex items-center gap-2 px-4 py-3 rounded-xl text-base font-bold transition-all"
+                  style={{
+                    background: isInWatchlist(anime.mal_id) ? 'rgba(230,57,70,0.15)' : 'rgba(255,255,255,0.06)',
+                    border: isInWatchlist(anime.mal_id) ? '1px solid rgba(230,57,70,0.3)' : '1px solid rgba(255,255,255,0.08)',
+                    color: isInWatchlist(anime.mal_id) ? '#e63946' : '#f0f0f8',
+                    fontFamily: 'Nunito, sans-serif',
+                  }}
+                >
+                  {isFavorite(anime.mal_id) ? (
+                    <Heart size={18} fill="#e63946" color="#e63946" />
+                  ) : isInWatchlist(anime.mal_id) ? (
+                    <Bookmark size={18} />
+                  ) : (
+                    <Bookmark size={18} />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -367,6 +391,25 @@ export default function AnimeDetail() {
           </div>
         )}
       </div>
+
+      {/* Watchlist Modal */}
+      {showWatchlistModal && (
+        <WatchlistModal
+          anime={anime}
+          isInWatchlist={isInWatchlist(anime.mal_id)}
+          isFavorite={isFavorite(anime.mal_id)}
+          onAddToWatchlist={(isFav) => {
+            addToWatchlist(anime, isFav);
+            setShowWatchlistModal(false);
+          }}
+          onRemoveFromWatchlist={() => {
+            removeFromWatchlist(anime.mal_id);
+            setShowWatchlistModal(false);
+          }}
+          onToggleFavorite={() => toggleFavorite(anime.mal_id)}
+          onClose={() => setShowWatchlistModal(false)}
+        />
+      )}
     </div>
   );
 }

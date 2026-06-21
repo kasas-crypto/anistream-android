@@ -9,6 +9,7 @@ import {
   AlertCircle, ExternalLink
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
+import { useWatchlist } from '@/hooks/useWatchlist';
 import { getAnimeById, getAnimeEpisodes, getDisplayTitle, getImageUrl, type Anime, type AnimeEpisode } from '@/lib/anime-api';
 import { toast } from 'sonner';
 
@@ -266,6 +267,7 @@ export default function Watch() {
   const [showControls, setShowControls] = useState(true);
   const playerRef = useRef<HTMLDivElement>(null);
   const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { updateProgress } = useWatchlist();
 
   useEffect(() => {
     if (!animeId) return;
@@ -319,9 +321,23 @@ export default function Watch() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
+  // Track progress on page load (for continue watching)
+  useEffect(() => {
+    if (anime && adWatched) {
+      updateProgress(animeId, episodeNum, anime);
+    }
+  }, [animeId, episodeNum, anime, adWatched, updateProgress]);
+
   const navigateEpisode = (epId: number) => {
     navigate(`/watch/${animeId}/${epId}`);
   };
+
+  // Track progress when ad is watched
+  useEffect(() => {
+    if (adWatched && anime) {
+      updateProgress(animeId, episodeNum, anime);
+    }
+  }, [adWatched, animeId, episodeNum, anime, updateProgress]);
 
   const prevEp = episodes.find(e => e.mal_id === episodeNum - 1);
   const nextEp = episodes.find(e => e.mal_id === episodeNum + 1);

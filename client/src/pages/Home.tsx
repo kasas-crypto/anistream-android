@@ -3,9 +3,10 @@
 
 import { useState, useEffect } from 'react';
 import { Link } from 'wouter';
-import { Play, Info, ChevronRight, Flame, TrendingUp, Calendar } from 'lucide-react';
+import { Play, Info, ChevronRight, Flame, TrendingUp, Calendar, Clock } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import AnimeCard from '@/components/AnimeCard';
+import { useWatchlist } from '@/hooks/useWatchlist';
 import { getTopAnime, getSeasonalAnime, getDisplayTitle, getImageUrl, type Anime } from '@/lib/anime-api';
 
 const HERO_BG = 'https://d2xsxph8kpxj0f.cloudfront.net/310519663780317423/9SW6yE9CPAdPmFhP4e23xb/hero-banner-ZAsYLfkBqVVUrwtVqb7sVv.webp';
@@ -53,6 +54,7 @@ export default function Home() {
   const [heroAnime, setHeroAnime] = useState<Anime | null>(null);
   const [loading, setLoading] = useState(true);
   const [heroIndex, setHeroIndex] = useState(0);
+  const { continueWatching } = useWatchlist();
 
   useEffect(() => {
     let cancelled = false;
@@ -253,6 +255,31 @@ export default function Home() {
           )}
         </div>
       </section>
+
+      {/* ── Continue Watching ── */}
+      {continueWatching.length > 0 && (
+        <section className="container py-16">
+          <SectionHeader icon={<Clock size={20} />} title="Continue Watching" href="/browse" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            {continueWatching.slice(0, 6).map((progress) => (
+              <Link key={progress.animeId} href={`/watch/${progress.animeId}/${progress.episodeNum}`}>
+                <div className="group relative rounded-xl overflow-hidden cursor-pointer transition-transform hover:scale-105">
+                  <img
+                    src={progress.coverUrl}
+                    alt={progress.title}
+                    className="w-full aspect-[2/3] object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-end justify-end p-3">
+                    <div className="text-xs font-bold px-2 py-1 rounded" style={{ background: 'linear-gradient(135deg, #e63946, #f4a261)', color: 'white', fontFamily: 'Nunito, sans-serif' }}>
+                      Ep {progress.episodeNum}
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ── Featured Visual Cards ── */}
       <section className="container py-16">
