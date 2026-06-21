@@ -1,18 +1,24 @@
 // AniStream Watchlist Page — Ink & Fire design
-// Manage saved anime with tabs for All, Favorites, and Watching
+// Manage saved anime with tabs, sorting, and genre filtering
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link } from 'wouter';
-import { Heart, Trash2, Play, BookmarkX, Bookmark, ChevronLeft } from 'lucide-react';
+import { Heart, Trash2, Play, BookmarkX, Bookmark, ChevronLeft, ChevronDown } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { useWatchlist } from '@/hooks/useWatchlist';
 import { getDisplayTitle, getImageUrl } from '@/lib/anime-api';
 import { toast } from 'sonner';
 
 type TabType = 'all' | 'favorites' | 'watching';
+type SortBy = 'added' | 'score' | 'progress' | 'title';
+type FilterGenre = string | null;
 
 export default function WatchlistPage() {
   const [activeTab, setActiveTab] = useState<TabType>('all');
+  const [sortBy, setSortBy] = useState<SortBy>('added');
+  const [filterGenre, setFilterGenre] = useState<FilterGenre>(null);
+  const [showSortMenu, setShowSortMenu] = useState(false);
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
   const { watchlist, continueWatching, favorites, removeFromWatchlist, toggleFavorite } = useWatchlist();
 
   const tabs: { id: TabType; label: string; icon: React.ReactNode; count: number }[] = [
@@ -36,8 +42,55 @@ export default function WatchlistPage() {
     }
   };
 
-  const tabContent = getTabContent();
+  // Get all unique genres from current tab
+  const allGenres = useMemo(() => {
+    const genres = new Set<string>();
+    getTabContent().forEach(item => {
+      const anime = 'anime' in item ? item.anime : item;
+      anime.genres?.forEach(g => genres.add(g.name));
+    });
+    return Array.from(genres).sort();
+  }, [activeTab, watchlist, favorites, continueWatching]);
+
+  // Filter and sort content
+  const filteredAndSorted = useMemo(() => {
+    let result = getTabContent();
+
+    // Apply genre filter
+    if (filterGenre) {
+      result = result.filter(item => {
+        const anime = 'anime' in item ? item.anime : item;
+        return anime.genres?.some(g => g.name === filterGenre);
+      });
+    }
+
+    // Apply sorting
+    result = [...result].sort((a, b) => {
+      const animeA = 'anime' in a ? a.anime : a;
+      const animeB = 'anime' in b ? b.anime : b;
+
+      switch (sortBy) {
+        case 'score':
+          return (animeB.score || 0) - (animeA.score || 0);
+        case 'title':
+          return (animeA.title || '').localeCompare(animeB.title || '');
+        case 'progress': {
+          const progressA = continueWatching.find(p => p.animeId === animeA.mal_id)?.episodeNum || 0;
+          const progressB = continueWatching.find(p => p.animeId === animeB.mal_id)?.episodeNum || 0;
+          return progressB - progressA;
+        }
+        case 'added':
+        default:
+          return 0; // Keep original order
+      }
+    });
+
+    return result;
+  }, [activeTab, watchlist, favorites, continueWatching, sortBy, filterGenre]);
+
+  const tabContent = filteredAndSorted;
   const isEmpty = tabContent.length === 0;
+  const hasFilters = filterGenre !== null || sortBy !== 'added';
 
   return (
     <div className="min-h-screen" style={{ background: '#0a0a0f' }}>
@@ -60,35 +113,144 @@ export default function WatchlistPage() {
           </p>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-2 mb-8 overflow-x-auto pb-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-          {tabs.map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className="flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold whitespace-nowrap transition-all"
-              style={{
-                background: activeTab === tab.id
-                  ? 'linear-gradient(135deg, rgba(230,57,70,0.15), rgba(244,162,97,0.1))'
-                  : 'transparent',
-                border: activeTab === tab.id
-                  ? '1px solid rgba(230,57,70,0.3)'
-                  : '1px solid rgba(255,255,255,0.06)',
-                color: activeTab === tab.id ? '#e63946' : '#8888aa',
-                fontFamily: 'Nunito, sans-serif',
-              }}
-            >
-              {tab.icon}
-              {tab.label}
-              <span className="ml-1 px-2 py-0.5 rounded text-xs font-bold"
+        {/* Tabs + Controls */}
+        <div className="mb-8">
+          <div className="flex gap-2 mb-6 overflow-x-auto pb-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+            {tabs.map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className="flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold whitespace-nowrap transition-all"
                 style={{
-                  background: activeTab === tab.id ? 'rgba(230,57,70,0.2)' : 'rgba(255,255,255,0.08)',
+                  background: activeTab === tab.id
+                    ? 'linear-gradient(135deg, rgba(230,57,70,0.15), rgba(244,162,97,0.1))'
+                    : 'transparent',
+                  border: activeTab === tab.id
+                    ? '1px solid rgba(230,57,70,0.3)'
+                    : '1px solid rgba(255,255,255,0.06)',
                   color: activeTab === tab.id ? '#e63946' : '#8888aa',
-                }}>
-                {tab.count}
-              </span>
-            </button>
-          ))}
+                  fontFamily: 'Nunito, sans-serif',
+                }}
+              >
+                {tab.icon}
+                {tab.label}
+                <span className="ml-1 px-2 py-0.5 rounded text-xs font-bold"
+                  style={{
+                    background: activeTab === tab.id ? 'rgba(230,57,70,0.2)' : 'rgba(255,255,255,0.08)',
+                    color: activeTab === tab.id ? '#e63946' : '#8888aa',
+                  }}>
+                  {tab.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {/* Sort & Filter Controls */}
+          {!isEmpty && (
+            <div className="flex gap-3 mt-6 flex-wrap">
+              {/* Sort Dropdown */}
+              <div className="relative">
+                <button
+                  onClick={() => { setShowSortMenu(!showSortMenu); setShowFilterMenu(false); }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all"
+                  style={{
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    color: '#f0f0f8',
+                    fontFamily: 'Nunito, sans-serif',
+                  }}
+                >
+                  Sort: {sortBy === 'added' && 'Recently Added'}
+                  {sortBy === 'score' && 'Highest Score'}
+                  {sortBy === 'progress' && 'Episode Progress'}
+                  {sortBy === 'title' && 'Title (A-Z)'}
+                  <ChevronDown size={14} />
+                </button>
+                {showSortMenu && (
+                  <div
+                    className="absolute top-12 left-0 w-48 rounded-lg overflow-hidden shadow-2xl z-40"
+                    style={{ background: '#12121a', border: '1px solid rgba(230,57,70,0.2)' }}
+                  >
+                    {[
+                      { id: 'added' as SortBy, label: 'Recently Added' },
+                      { id: 'score' as SortBy, label: 'Highest Score' },
+                      { id: 'progress' as SortBy, label: 'Episode Progress' },
+                      { id: 'title' as SortBy, label: 'Title (A-Z)' },
+                    ].map(option => (
+                      <button
+                        key={option.id}
+                        onClick={() => { setSortBy(option.id); setShowSortMenu(false); }}
+                        className="w-full text-left px-4 py-2.5 text-sm font-semibold hover:bg-white/5 transition-colors"
+                        style={{
+                          color: sortBy === option.id ? '#e63946' : '#f0f0f8',
+                          background: sortBy === option.id ? 'rgba(230,57,70,0.1)' : 'transparent',
+                          fontFamily: 'Nunito, sans-serif',
+                        }}
+                      >
+                        ✓ {option.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Genre Filter Dropdown */}
+              {allGenres.length > 0 && (
+                <div className="relative">
+                  <button
+                    onClick={() => { setShowFilterMenu(!showFilterMenu); setShowSortMenu(false); }}
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all"
+                    style={{
+                      background: filterGenre ? 'rgba(230,57,70,0.15)' : 'rgba(255,255,255,0.06)',
+                      border: filterGenre ? '1px solid rgba(230,57,70,0.3)' : '1px solid rgba(255,255,255,0.08)',
+                      color: filterGenre ? '#e63946' : '#f0f0f8',
+                      fontFamily: 'Nunito, sans-serif',
+                    }}
+                  >
+                    Genre: {filterGenre || 'All'}
+                    <ChevronDown size={14} />
+                  </button>
+                  {showFilterMenu && (
+                    <div
+                      className="absolute top-12 left-0 w-56 rounded-lg overflow-hidden shadow-2xl z-40 max-h-80 overflow-y-auto"
+                      style={{ background: '#12121a', border: '1px solid rgba(230,57,70,0.2)' }}
+                    >
+                      <button
+                        onClick={() => { setFilterGenre(null); setShowFilterMenu(false); }}
+                        className="w-full text-left px-4 py-2.5 text-sm font-semibold hover:bg-white/5 transition-colors"
+                        style={{
+                          color: filterGenre === null ? '#e63946' : '#f0f0f8',
+                          background: filterGenre === null ? 'rgba(230,57,70,0.1)' : 'transparent',
+                          fontFamily: 'Nunito, sans-serif',
+                        }}
+                      >
+                        ✓ All Genres
+                      </button>
+                      {allGenres.map(genre => (
+                        <button
+                          key={genre}
+                          onClick={() => { setFilterGenre(genre); setShowFilterMenu(false); }}
+                          className="w-full text-left px-4 py-2.5 text-sm font-semibold hover:bg-white/5 transition-colors"
+                          style={{
+                            color: filterGenre === genre ? '#e63946' : '#f0f0f8',
+                            background: filterGenre === genre ? 'rgba(230,57,70,0.1)' : 'transparent',
+                            fontFamily: 'Nunito, sans-serif',
+                          }}
+                        >
+                          ✓ {genre}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Results count */}
+              <div className="ml-auto flex items-center text-sm" style={{ color: '#8888aa', fontFamily: 'Nunito, sans-serif' }}>
+                {tabContent.length} {tabContent.length === 1 ? 'result' : 'results'}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Empty State */}
@@ -99,21 +261,44 @@ export default function WatchlistPage() {
               <BookmarkX size={32} style={{ color: '#e63946' }} />
             </div>
             <h3 style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '1.5rem', color: '#f0f0f8', letterSpacing: '0.05em' }}>
-              {activeTab === 'all' && 'No Anime Saved Yet'}
-              {activeTab === 'favorites' && 'No Favorites Yet'}
-              {activeTab === 'watching' && 'Not Watching Anything'}
+              {hasFilters ? 'No Results Found' : (
+                <>
+                  {activeTab === 'all' && 'No Anime Saved Yet'}
+                  {activeTab === 'favorites' && 'No Favorites Yet'}
+                  {activeTab === 'watching' && 'Not Watching Anything'}
+                </>
+              )}
             </h3>
             <p className="mt-2 text-sm" style={{ color: '#8888aa', fontFamily: 'Nunito, sans-serif' }}>
-              {activeTab === 'all' && 'Start adding anime to your watchlist from the browse page or anime details.'}
-              {activeTab === 'favorites' && 'Mark anime as favorites to see them here.'}
-              {activeTab === 'watching' && 'Watch episodes to start tracking your progress.'}
+              {hasFilters ? 'Try adjusting your filters or sorting options.' : (
+                <>
+                  {activeTab === 'all' && 'Start adding anime to your watchlist from the browse page or anime details.'}
+                  {activeTab === 'favorites' && 'Mark anime as favorites to see them here.'}
+                  {activeTab === 'watching' && 'Watch episodes to start tracking your progress.'}
+                </>
+              )}
             </p>
-            <Link href="/browse">
-              <button className="btn-fire flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold mt-6 mx-auto"
-                style={{ fontFamily: 'Nunito, sans-serif' }}>
-                <Play size={16} /> Browse Anime
+            {hasFilters ? (
+              <button
+                onClick={() => { setFilterGenre(null); setSortBy('added'); }}
+                className="mt-6 px-4 py-2 rounded-lg text-sm font-bold transition-all"
+                style={{
+                  background: 'rgba(230,57,70,0.15)',
+                  border: '1px solid rgba(230,57,70,0.3)',
+                  color: '#e63946',
+                  fontFamily: 'Nunito, sans-serif',
+                }}
+              >
+                Clear Filters
               </button>
-            </Link>
+            ) : (
+              <Link href="/browse">
+                <button className="btn-fire flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold mt-6 mx-auto"
+                  style={{ fontFamily: 'Nunito, sans-serif' }}>
+                  <Play size={16} /> Browse Anime
+                </button>
+              </Link>
+            )}
           </div>
         ) : (
           /* Grid */
