@@ -59,6 +59,7 @@ export default function Navbar() {
   const navLinks = [
     { href: '/', label: 'Home' },
     { href: '/browse', label: 'Browse' },
+    { href: '/watchlist', label: 'Watchlist' },
   ];
 
   return (
@@ -181,8 +182,8 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Cast icon */}
-          <Link href="/browse" className="w-9 h-9 flex items-center justify-center rounded-lg transition-colors hover:bg-white/10"
+          {/* Watchlist icon */}
+          <Link href="/watchlist" className="w-9 h-9 flex items-center justify-center rounded-lg transition-colors hover:bg-white/10"
             style={{ color: 'rgba(240,240,248,0.75)' }}>
             <Tv2 size={18} />
           </Link>

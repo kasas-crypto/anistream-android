@@ -8,12 +8,14 @@ import Home from "./pages/Home";
 import Browse from "./pages/Browse";
 import AnimeDetail from "./pages/AnimeDetail";
 import Watch from "./pages/Watch";
+import Watchlist from "./pages/Watchlist";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/browse" component={Browse} />
+      <Route path="/watchlist" component={Watchlist} />
       <Route path="/anime/:id" component={AnimeDetail} />
       <Route path="/watch/:animeId/:episode" component={Watch} />
       <Route path="/404" component={NotFound} />
